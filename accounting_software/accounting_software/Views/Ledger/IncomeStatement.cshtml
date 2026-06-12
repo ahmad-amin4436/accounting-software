@@ -1,0 +1,117 @@
+@using accounting_software.Models.ViewModels
+@model IncomeStatementViewModel
+@{
+    ViewData["Title"] = "Income Statement";
+    string Money(decimal v) => v.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    string Pct(decimal v) => (v * 100).ToString("0.0") + "%";
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp">
+            <a asp-controller="Dashboard" asp-action="Index">Home</a> /
+            <a asp-controller="Ledger" asp-action="Index">General Ledger</a> / Income Statement
+        </div>
+        <h1>Income Statement</h1>
+        <p>Also called the Profit &amp; Loss (P&amp;L). It shows financial performance over a period: revenue earned, costs incurred, and the profit left over.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a asp-controller="Ledger" asp-action="BalanceSheet" class="btn-erp"><i class="bi bi-scales"></i> Balance Sheet</a>
+        <button class="btn-erp"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        <button class="btn-erp"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Total Revenue", Value = Money(Model.TotalRevenue), Icon = "bi-graph-up-arrow", Accent = "success", FootNote = "top line", AnimationDelay = 1 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Gross Profit", Value = Money(Model.GrossProfit), Icon = "bi-bar-chart-line", Accent = "accent", FootNote = Pct(Model.GrossMargin) + " gross margin", AnimationDelay = 2 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Operating Expenses", Value = Money(Model.TotalOperatingExpenses), Icon = "bi-cash-stack", Accent = "warning", FootNote = "running the business", AnimationDelay = 3 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Net Profit", Value = Money(Model.NetProfit), Icon = "bi-trophy", Accent = "indigo", FootNote = Pct(Model.NetMargin) + " net margin", AnimationDelay = 4 })
+</div>
+
+<div class="grid-3 mt-16">
+    <!-- The statement itself -->
+    <div class="glass card-erp col-span-2 animate-in d2">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-file-earmark-text"></i> Statement of Profit &amp; Loss</h3>
+            <span class="card-erp__sub">@Model.PeriodStart.ToString("dd MMM yyyy") — @Model.PeriodEnd.ToString("dd MMM yyyy")</span>
+        </div>
+        <table class="erp-table" style="width:100%;">
+            <tbody>
+                @await Html.PartialAsync("Components/_StatementSection", Model.Revenue)
+                @await Html.PartialAsync("Components/_StatementSection", Model.CostOfSales)
+                <tr class="stmt-total">
+                    <td>GROSS PROFIT</td>
+                    <td class="num">@Money(Model.GrossProfit)</td>
+                </tr>
+                @await Html.PartialAsync("Components/_StatementSection", Model.OperatingExpenses)
+                <tr class="stmt-total @(Model.NetProfit < 0 ? "neg" : "")">
+                    <td>NET PROFIT @(Model.NetProfit < 0 ? "(LOSS)" : "")</td>
+                    <td class="num @(Model.NetProfit < 0 ? "text-danger-erp" : "text-success-erp")">@Money(Model.NetProfit)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Profit waterfall -->
+    <div class="glass card-erp animate-in d3">
+        <div class="card-erp__head"><h3><i class="bi bi-graph-down-arrow"></i> From Revenue to Profit</h3></div>
+        <div id="waterfall" style="height:300px;"></div>
+        <p class="text-muted-erp" style="font-size:12.5px;margin:10px 0 0;">
+            Each step subtracts a cost from revenue until net profit remains.
+        </p>
+    </div>
+</div>
+
+<div class="mt-16 animate-in d4">
+    @await Html.PartialAsync("Components/_EduPanel", new EduPanelModel
+    {
+        Title = "Reading an Income Statement",
+        WhatThisMeans = "It works top to bottom. Start with revenue, subtract the direct cost of what you sold (COGS) to get gross profit, then subtract operating expenses to arrive at net profit — the proverbial 'bottom line'.",
+        WhyItMatters = "It answers the most basic business question: are we making money, and where is it going? Margins reveal whether profitability is improving or being eroded by rising costs.",
+        FinancialImpact = "On " + Money(Model.TotalRevenue) + " of revenue, the business kept " + Money(Model.NetProfit) + " as profit — a net margin of " + Pct(Model.NetMargin) + ". Gross margin sits at " + Pct(Model.GrossMargin) + ".",
+        LearnMore = "Gross margin isolates how efficiently you produce/deliver your product, before overhead. Net margin reflects the whole business after all operating costs. A healthy gross margin with a thin net margin usually points to high overhead — a signal to control operating expenses rather than pricing."
+    })
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const rev = @Model.TotalRevenue;
+            const cogs = @Model.TotalCogs;
+            const gross = @Model.GrossProfit;
+            const opex = @Model.TotalOperatingExpenses;
+            const net = @Model.NetProfit;
+
+            let chart;
+            function render() {
+                const p = FinVerse.palette();
+                if (chart) chart.destroy();
+                // Simple stepped waterfall using a bar chart with running values.
+                chart = new ApexCharts(document.querySelector("#waterfall"), {
+                    chart: { type: "bar", height: 300, toolbar: { show: false }, fontFamily: "Inter, sans-serif", foreColor: p.muted },
+                    series: [{
+                        name: "Amount",
+                        data: [
+                            { x: "Revenue", y: rev, fillColor: p.success },
+                            { x: "− COGS", y: -cogs, fillColor: p.danger },
+                            { x: "Gross Profit", y: gross, fillColor: p.accent },
+                            { x: "− OpEx", y: -opex, fillColor: p.warning },
+                            { x: "Net Profit", y: net, fillColor: p.accent2 }
+                        ]
+                    }],
+                    plotOptions: { bar: { borderRadius: 6, columnWidth: "55%", distributed: true } },
+                    dataLabels: { enabled: false },
+                    legend: { show: false },
+                    grid: { borderColor: p.grid, strokeDashArray: 4 },
+                    xaxis: { labels: { rotate: -30, style: { fontSize: "11px" } } },
+                    yaxis: { labels: { formatter: v => "$" + (v / 1000).toFixed(0) + "k" } },
+                    tooltip: { theme: document.documentElement.getAttribute("data-theme"), y: { formatter: v => FinVerse.money(v) } }
+                });
+                chart.render();
+            }
+            render();
+            FinVerse.onThemeChange(render);
+        });
+    </script>
+}

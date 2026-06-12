@@ -1,0 +1,27 @@
+@model accounting_software.Models.ViewModels.EduPanelModel
+<div class="edu">
+    <div class="edu__head">
+        <i class="bi bi-mortarboard-fill"></i> @Model.Title
+    </div>
+    <div class="edu__grid">
+        <div class="edu__item">
+            <strong>What this means</strong>
+            <p>@Model.WhatThisMeans</p>
+        </div>
+        <div class="edu__item why">
+            <strong>Why it matters</strong>
+            <p>@Model.WhyItMatters</p>
+        </div>
+        <div class="edu__item impact">
+            <strong>Financial impact</strong>
+            <p>@Model.FinancialImpact</p>
+        </div>
+    </div>
+    @if (!string.IsNullOrEmpty(Model.LearnMore))
+    {
+        <details class="learn">
+            <summary><i class="bi bi-chevron-right"></i> Learn more</summary>
+            <p>@Model.LearnMore</p>
+        </details>
+    }
+</div>

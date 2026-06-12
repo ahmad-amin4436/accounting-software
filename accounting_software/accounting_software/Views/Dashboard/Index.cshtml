@@ -1,0 +1,343 @@
+@using accounting_software.Models.ViewModels
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Executive Dashboard";
+
+    string Money(decimal v) => v.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    string Pct(decimal v) => (v * 100).ToString("0.0") + "%";
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp"><a asp-controller="Dashboard" asp-action="Index">Home</a> / Executive Dashboard</div>
+        <h1>Good evening, Jawad 👋</h1>
+        <p>Here's the real-time financial position of your organization. Figures update live as transactions post to the ledger.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <button class="btn-erp"><i class="bi bi-calendar3"></i> FY 2026</button>
+        <button class="btn-erp"><i class="bi bi-download"></i> Export</button>
+        <button class="btn-erp primary"><i class="bi bi-plus-lg"></i> New Transaction</button>
+    </div>
+</div>
+
+<!-- ============================ KPI ROW ============================ -->
+<div class="kpi-grid">
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Total Revenue", Value = Money(Model.Revenue), Icon = "bi-graph-up-arrow", Accent = "success", ChangePercent = 16.7m, FootNote = "vs last period", AnimationDelay = 1 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Net Profit", Value = Money(Model.NetProfit), Icon = "bi-cash-coin", Accent = "accent", ChangePercent = 9.4m, FootNote = Pct(Model.ProfitMargin) + " margin", AnimationDelay = 1 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Gross Profit", Value = Money(Model.GrossProfit), Icon = "bi-bar-chart-line", Accent = "indigo", ChangePercent = 12.1m, FootNote = Pct(Model.GrossMargin) + " gross margin", AnimationDelay = 2 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Cash & Bank", Value = Money(Model.Cash), Icon = "bi-bank", Accent = "success", ChangePercent = 4.2m, FootNote = "liquidity on hand", AnimationDelay = 2 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Receivables", Value = Money(Model.Receivables), Icon = "bi-inbox-fill", Accent = "warning", ChangePercent = -3.1m, FootNote = "owed by customers", AnimationDelay = 3 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Payables", Value = Money(Model.Payables), Icon = "bi-send-fill", Accent = "danger", ChangePercent = -6.8m, FootNote = "owed to vendors", AnimationDelay = 3 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Total Assets", Value = Money(Model.Assets), Icon = "bi-buildings", Accent = "accent", ChangePercent = 11.0m, FootNote = "resources controlled", AnimationDelay = 4 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Total Equity", Value = Money(Model.Equity), Icon = "bi-pie-chart-fill", Accent = "indigo", ChangePercent = 8.0m, FootNote = "owners' stake", AnimationDelay = 4 })
+</div>
+
+<!-- ============================ TRENDS ROW ============================ -->
+<div class="grid-3 mt-16">
+    <div class="glass card-erp col-span-2 animate-in d2">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-activity"></i> Revenue vs Expenses vs Net Profit</h3>
+            <span class="card-erp__sub">Monthly · FY 2026</span>
+        </div>
+        <div id="trendChart" style="height:320px;"></div>
+    </div>
+
+    <div class="glass card-erp animate-in d3">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-heart-pulse"></i> Financial Health</h3>
+            <span class="card-erp__sub">Composite score</span>
+        </div>
+        <div class="health">
+            <div class="health__chart">
+                <canvas id="healthChart"></canvas>
+                <div class="health__center">
+                    <strong id="healthScore">@Model.HealthScore</strong>
+                    <span>out of 100</span>
+                </div>
+            </div>
+            <ul class="health__legend" style="list-style:none;margin:0;padding:0;">
+                <li><span class="dot" style="background:var(--success)"></span> Profitability · strong</li>
+                <li><span class="dot" style="background:var(--accent)"></span> Liquidity · @(Model.CurrentRatio >= 1.5m ? "healthy" : "watch")</li>
+                <li><span class="dot" style="background:var(--warning)"></span> Leverage · @(Model.DebtRatio <= 0.5m ? "low" : "moderate")</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- ============================ CASH FLOW + RATIOS ============================ -->
+<div class="grid-3 mt-16">
+    <div class="glass card-erp col-span-2 animate-in d3">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-cash-stack"></i> Cash Flow</h3>
+            <span class="card-erp__sub" id="cashLiveNote">Live · streaming</span>
+        </div>
+        <canvas id="cashChart" style="height:280px;max-height:280px;"></canvas>
+    </div>
+
+    <div class="glass card-erp animate-in d4">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-speedometer2"></i> Key Ratios</h3>
+        </div>
+        <div class="ratio-grid">
+            @{
+                var crPct = (int)Math.Clamp(Model.CurrentRatio / 3m * 100m, 0, 100);
+                var crCls = Model.CurrentRatio >= 1.5m ? "success" : (Model.CurrentRatio >= 1m ? "warning" : "danger");
+                var pmPct = (int)Math.Clamp(Model.ProfitMargin / 0.3m * 100m, 0, 100);
+                var drPct = (int)Math.Clamp(Model.DebtRatio * 100m, 0, 100);
+                var drCls = Model.DebtRatio <= 0.4m ? "success" : (Model.DebtRatio <= 0.6m ? "warning" : "danger");
+            }
+            <div class="ratio glass-raised" style="background:var(--surface);">
+                <div class="ratio__val">@Model.CurrentRatio.ToString("0.00")</div>
+                <div class="ratio__label">Current Ratio</div>
+                <div class="ratio__bar"><i class="@crCls" style="width:@(crPct)%"></i></div>
+            </div>
+            <div class="ratio" style="background:var(--surface);">
+                <div class="ratio__val">@Pct(Model.ProfitMargin)</div>
+                <div class="ratio__label">Profit Margin</div>
+                <div class="ratio__bar"><i class="success" style="width:@(pmPct)%"></i></div>
+            </div>
+            <div class="ratio" style="background:var(--surface);">
+                <div class="ratio__val">@Pct(Model.DebtRatio)</div>
+                <div class="ratio__label">Debt Ratio</div>
+                <div class="ratio__bar"><i class="@drCls" style="width:@(drPct)%"></i></div>
+            </div>
+            <div class="ratio" style="background:var(--surface);">
+                <div class="ratio__val">@Money(Model.WorkingCapital)</div>
+                <div class="ratio__label">Working Capital</div>
+                <div class="ratio__bar"><i class="success" style="width:72%"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================ STATEMENTS + ACTIVITY ============================ -->
+<div class="grid-3 mt-16">
+    <!-- Income statement summary -->
+    <div class="glass card-erp animate-in d3">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-file-earmark-text"></i> Income Statement</h3>
+            <a asp-controller="Ledger" asp-action="IncomeStatement" class="card-erp__sub">View detail →</a>
+        </div>
+        <table class="erp-table">
+            <tbody>
+                <tr><td>Revenue</td><td class="num text-success-erp">@Money(Model.Revenue)</td></tr>
+                <tr><td>Cost of Goods Sold</td><td class="num text-danger-erp">(@Money(Model.Revenue - Model.GrossProfit))</td></tr>
+                <tr><td><strong>Gross Profit</strong></td><td class="num"><strong>@Money(Model.GrossProfit)</strong></td></tr>
+                <tr><td>Operating Expenses</td><td class="num text-danger-erp">(@Money(Model.Expenses - (Model.Revenue - Model.GrossProfit)))</td></tr>
+                <tr style="border-top:2px solid var(--border-strong);">
+                    <td><strong>Net Profit</strong></td>
+                    <td class="num"><strong class="text-success-erp">@Money(Model.NetProfit)</strong></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Balance sheet summary -->
+    <div class="glass card-erp animate-in d4">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-clipboard-data"></i> Balance Sheet</h3>
+            <a asp-controller="Ledger" asp-action="BalanceSheet" class="card-erp__sub">A = L + E →</a>
+        </div>
+        <table class="erp-table">
+            <tbody>
+                <tr><td><span class="pill asset">Assets</span></td><td class="num"><strong>@Money(Model.Assets)</strong></td></tr>
+                <tr><td><span class="pill liability">Liabilities</span></td><td class="num">@Money(Model.Liabilities)</td></tr>
+                <tr><td><span class="pill equity">Equity</span></td><td class="num">@Money(Model.Equity)</td></tr>
+                <tr style="border-top:2px solid var(--border-strong);">
+                    <td><strong>Liabilities + Equity</strong></td>
+                    <td class="num"><strong>@Money(Model.Liabilities + Model.Equity)</strong></td>
+                </tr>
+            </tbody>
+        </table>
+        <div id="balanceChart" style="height:130px;margin-top:8px;"></div>
+    </div>
+
+    <!-- Live activity feed -->
+    <div class="glass card-erp animate-in d5">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-broadcast-pin"></i> Live Activity</h3>
+            <span class="card-erp__sub"><span class="status-chip posted">streaming</span></span>
+        </div>
+        <ul class="feed" id="activityFeed">
+            <li><span class="fi success"><i class="bi bi-check-lg"></i></span><div class="body"><p>Monthly close for May completed</p><time>2h ago</time></div></li>
+            <li><span class="fi"><i class="bi bi-receipt"></i></span><div class="body"><p>Invoice INV-2041 issued — $24,500</p><time>3h ago</time></div></li>
+            <li><span class="fi warning"><i class="bi bi-exclamation-triangle"></i></span><div class="body"><p>Vendor BILL-318 overdue by 4 days</p><time>5h ago</time></div></li>
+            <li><span class="fi"><i class="bi bi-bank"></i></span><div class="body"><p>Bank reconciliation matched 142 lines</p><time>yesterday</time></div></li>
+        </ul>
+    </div>
+</div>
+
+<!-- ============================ APPROVAL FLOW + EDU ============================ -->
+<div class="grid-2 mt-16">
+    <div class="glass card-erp animate-in d3">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-diagram-3"></i> Approval Workflow</h3>
+            <span class="card-erp__sub">JE-2026-0042 · $48,000</span>
+        </div>
+        <div class="flow">
+            <div class="step done"><span class="n"><i class="bi bi-check"></i></span> Draft</div>
+            <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+            <div class="step done"><span class="n"><i class="bi bi-check"></i></span> Review</div>
+            <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+            <div class="step current"><span class="n">3</span> Approval</div>
+            <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+            <div class="step"><span class="n">4</span> Posted</div>
+        </div>
+        <p class="text-muted-erp" style="margin:16px 0 0;font-size:13px;">
+            Awaiting <strong>Finance Manager</strong> sign-off. Accountant → Senior Accountant → Finance Manager → CFO.
+        </p>
+    </div>
+
+    <div class="glass card-erp animate-in d4">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-check2-square"></i> Approval Queue</h3>
+            <span class="card-erp__sub">3 pending</span>
+        </div>
+        <table class="erp-table">
+            <thead><tr><th>Document</th><th>Type</th><th class="num">Amount</th><th>Status</th></tr></thead>
+            <tbody>
+                <tr><td class="mono">JE-2026-0042</td><td>Journal Entry</td><td class="num">$48,000</td><td><span class="status-chip pending">pending</span></td></tr>
+                <tr><td class="mono">BILL-0318</td><td>Vendor Bill</td><td class="num">$12,750</td><td><span class="status-chip pending">pending</span></td></tr>
+                <tr><td class="mono">EXP-0091</td><td>Expense Claim</td><td class="num">$2,340</td><td><span class="status-chip pending">pending</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ============================ EDUCATIONAL PANEL ============================ -->
+<div class="mt-16 animate-in d5">
+    @await Html.PartialAsync("Components/_EduPanel", new EduPanelModel
+    {
+        Title = "Understanding your dashboard",
+        WhatThisMeans = "This dashboard summarizes three financial stories: profitability (income statement), what you own and owe (balance sheet), and liquidity (cash flow). KPIs at the top are the headline numbers; the charts show how they're trending.",
+        WhyItMatters = "A CFO can't act on a single number in isolation. Trends reveal momentum, ratios reveal risk, and the health score blends them into one signal — so you spot problems before they become crises.",
+        FinancialImpact = "Net profit of " + Money(Model.NetProfit) + " on " + Money(Model.Revenue) + " revenue is a " + Pct(Model.ProfitMargin) + " margin. With a current ratio of " + Model.CurrentRatio.ToString("0.00") + ", the business can comfortably cover short-term obligations.",
+        LearnMore = "The accounting equation (Assets = Liabilities + Equity) must always balance — it's the foundation of double-entry bookkeeping. Revenue and expenses flow through the income statement and the resulting profit increases equity (retained earnings) on the balance sheet, linking the two statements together."
+    })
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const p = FinVerse.palette();
+
+            // ---- Trend (ApexCharts: revenue/expense/profit) -----------------
+            const trendData = {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Labels)),
+                revenue: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Revenue)),
+                expenses: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Expenses)),
+                profit: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.NetProfit))
+            };
+
+            let trendChart;
+            function renderTrend() {
+                const pal = FinVerse.palette();
+                if (trendChart) trendChart.destroy();
+                trendChart = new ApexCharts(document.querySelector("#trendChart"), {
+                    chart: { type: "area", height: 320, toolbar: { show: false }, fontFamily: "Inter, sans-serif", foreColor: pal.muted },
+                    series: [
+                        { name: "Revenue", data: trendData.revenue },
+                        { name: "Expenses", data: trendData.expenses },
+                        { name: "Net Profit", data: trendData.profit }
+                    ],
+                    colors: [pal.success, pal.danger, pal.accent],
+                    stroke: { curve: "smooth", width: 3 },
+                    fill: { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.02, stops: [0, 95] } },
+                    dataLabels: { enabled: false },
+                    grid: { borderColor: pal.grid, strokeDashArray: 4 },
+                    xaxis: { categories: trendData.labels, axisBorder: { show: false }, axisTicks: { show: false } },
+                    yaxis: { labels: { formatter: v => "$" + (v / 1000).toFixed(0) + "k" } },
+                    legend: { position: "top", horizontalAlign: "right", labels: { colors: pal.muted } },
+                    tooltip: { theme: document.documentElement.getAttribute("data-theme"), y: { formatter: v => FinVerse.money(v) } }
+                });
+                trendChart.render();
+            }
+            renderTrend();
+            FinVerse.onThemeChange(renderTrend);
+
+            // ---- Health score (Chart.js doughnut gauge) ---------------------
+            const score = @Model.HealthScore;
+            let healthChart;
+            function renderHealth() {
+                const pal = FinVerse.palette();
+                const ctx = document.getElementById("healthChart");
+                if (healthChart) healthChart.destroy();
+                const color = score >= 75 ? pal.success : score >= 50 ? pal.warning : pal.danger;
+                healthChart = new Chart(ctx, {
+                    type: "doughnut",
+                    data: { datasets: [{ data: [score, 100 - score], backgroundColor: [color, pal.grid], borderWidth: 0 }] },
+                    options: { cutout: "78%", plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+                });
+            }
+            renderHealth();
+            FinVerse.onThemeChange(renderHealth);
+
+            // ---- Cash flow (Chart.js bar, live-updating) --------------------
+            const cashLabels = trendData.labels.slice();
+            const cashSeed = trendData.profit.map(v => Math.max(v, 0));
+            let cashChart;
+            function renderCash() {
+                const pal = FinVerse.palette();
+                const ctx = document.getElementById("cashChart");
+                if (cashChart) cashChart.destroy();
+                const grad = ctx.getContext("2d").createLinearGradient(0, 0, 0, 280);
+                grad.addColorStop(0, pal.accent);
+                grad.addColorStop(1, "rgba(59,130,246,0.15)");
+                cashChart = new Chart(ctx, {
+                    type: "bar",
+                    data: { labels: cashLabels, datasets: [{ label: "Net Cash Flow", data: cashSeed, backgroundColor: grad, borderRadius: 8, maxBarThickness: 46 }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => FinVerse.money(c.parsed.y) } } },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: pal.muted } },
+                            y: { grid: { color: pal.grid }, ticks: { color: pal.muted, callback: v => "$" + (v / 1000).toFixed(0) + "k" } }
+                        }
+                    }
+                });
+            }
+            renderCash();
+            FinVerse.onThemeChange(renderCash);
+
+            // Live cash updates from SignalR.
+            FinVerse.onMetric(function (m) {
+                if (m.metric === "cashFlow" && cashChart) {
+                    const ds = cashChart.data.datasets[0].data;
+                    const last = ds[ds.length - 1] + m.delta;
+                    ds[ds.length - 1] = Math.max(last, 0);
+                    cashChart.update("none");
+                    const note = document.getElementById("cashLiveNote");
+                    if (note) { note.textContent = "Updated " + new Date().toLocaleTimeString(); }
+                }
+            });
+
+            // ---- Balance composition (ApexCharts bar) -----------------------
+            let balChart;
+            function renderBalance() {
+                const pal = FinVerse.palette();
+                if (balChart) balChart.destroy();
+                balChart = new ApexCharts(document.querySelector("#balanceChart"), {
+                    chart: { type: "bar", height: 130, stacked: true, toolbar: { show: false }, sparkline: { enabled: true } },
+                    series: [
+                        { name: "Liabilities", data: [@Model.Liabilities] },
+                        { name: "Equity", data: [@Model.Equity] }
+                    ],
+                    colors: [pal.warning, pal.accent2],
+                    plotOptions: { bar: { horizontal: true, barHeight: "45%", borderRadius: 6 } },
+                    dataLabels: { enabled: false },
+                    legend: { show: true, position: "bottom", labels: { colors: pal.muted } },
+                    xaxis: { categories: ["Funding"] },
+                    tooltip: { theme: document.documentElement.getAttribute("data-theme"), y: { formatter: v => FinVerse.money(v) } }
+                });
+                balChart.render();
+            }
+            renderBalance();
+            FinVerse.onThemeChange(renderBalance);
+
+            // ---- Prepend live activity to the feed --------------------------
+            FinVerse.onMetric(function (m) {
+                // handled by global notifications; nothing extra needed here
+            });
+        })();
+    </script>
+}

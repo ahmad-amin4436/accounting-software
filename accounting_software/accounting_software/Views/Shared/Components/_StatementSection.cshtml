@@ -1,0 +1,24 @@
+@model accounting_software.Models.ViewModels.StatementSection
+@{
+    string Money(decimal v) => v.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+}
+<tr class="stmt-group">
+    <td colspan="2">@Model.Title</td>
+</tr>
+@foreach (var l in Model.Lines)
+{
+    <tr>
+        <td style="padding-left:26px;">
+            @if (l.Code != "—")
+            {
+                <span class="mono" style="color:var(--text-faint);">@l.Code</span>
+            }
+            @l.Label
+        </td>
+        <td class="num">@Money(l.Amount)</td>
+    </tr>
+}
+<tr class="stmt-subtotal">
+    <td>Total @Model.Title</td>
+    <td class="num">@Money(Model.Total)</td>
+</tr>

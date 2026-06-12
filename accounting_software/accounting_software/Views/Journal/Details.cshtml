@@ -1,0 +1,134 @@
+@using accounting_software.Models.Domain
+@using accounting_software.Models.ViewModels
+@model JournalEntry
+@{
+    ViewData["Title"] = Model.Reference;
+    string Money(decimal v) => v.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    var balanced = Model.IsBalanced;
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp">
+            <a asp-controller="Dashboard" asp-action="Index">Home</a> /
+            <a asp-controller="Journal" asp-action="Index">Journal Entries</a> / @Model.Reference
+        </div>
+        <h1>@Model.Reference</h1>
+        <p>@Model.Memo</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;">
+        <span class="status-chip @(Model.Status == JournalStatus.Posted ? "posted" : "pending")" style="align-self:center;">@Model.Status</span>
+        <a asp-controller="Journal" asp-action="Index" class="btn-erp"><i class="bi bi-arrow-left"></i> Back</a>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- The entry lines -->
+    <div class="glass card-erp animate-in d1">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-pencil-square"></i> Entry Lines</h3>
+            <span class="card-erp__sub">@Model.Date.ToString("dd MMM yyyy")</span>
+        </div>
+        <table class="erp-table">
+            <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+            <tbody>
+                @foreach (var l in Model.Lines.OrderByDescending(x => x.Debit))
+                {
+                    <tr>
+                        <td>
+                            <a asp-controller="Ledger" asp-action="Account" asp-route-id="@l.AccountId">
+                                <strong>@l.Account.Code</strong> @l.Account.Name
+                            </a>
+                            <div><span class="pill @l.Account.Type.ToString().ToLower()" style="margin-top:4px;">@l.Account.Type</span></div>
+                        </td>
+                        <td class="num">@(l.Debit == 0 ? "" : Money(l.Debit))</td>
+                        <td class="num">@(l.Credit == 0 ? "" : Money(l.Credit))</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr style="border-top:2px solid var(--border-strong);font-weight:700;">
+                    <td style="padding:14px;">TOTAL</td>
+                    <td class="num" style="padding:14px;">@Money(Model.TotalDebit)</td>
+                    <td class="num" style="padding:14px;">@Money(Model.TotalCredit)</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="glass" style="margin-top:14px;padding:13px 16px;display:flex;align-items:center;gap:12px;@(balanced ? "border-left:3px solid var(--success);" : "border-left:3px solid var(--danger);")">
+            <i class="bi @(balanced ? "bi-check-circle-fill text-success-erp" : "bi-exclamation-octagon-fill text-danger-erp")" style="font-size:20px;"></i>
+            <div>
+                <strong style="color:var(--heading);">@(balanced ? "Entry is balanced" : "Entry is NOT balanced")</strong>
+                <div class="text-muted-erp" style="font-size:12.5px;">Debits @Money(Model.TotalDebit) = Credits @Money(Model.TotalCredit)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Double-entry visualization + approval -->
+    <div>
+        <div class="glass card-erp animate-in d2">
+            <div class="card-erp__head"><h3><i class="bi bi-arrow-left-right"></i> Double-Entry Impact</h3></div>
+            <div id="impactChart" style="height:260px;"></div>
+            <p class="text-muted-erp" style="font-size:12.5px;margin:10px 0 0;">
+                Each bar shows how this entry moves money between accounts. Left (debits) always equals right (credits).
+            </p>
+        </div>
+
+        <div class="glass card-erp animate-in d3 mt-16">
+            <div class="card-erp__head"><h3><i class="bi bi-diagram-3"></i> Approval Workflow</h3></div>
+            <div class="flow">
+                <div class="step done"><span class="n"><i class="bi bi-check"></i></span> Draft</div>
+                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+                <div class="step done"><span class="n"><i class="bi bi-check"></i></span> Review</div>
+                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+                <div class="step @(Model.Status == JournalStatus.Posted ? "done" : "current")"><span class="n">@(Model.Status == JournalStatus.Posted ? "✓" : "3")</span> Approval</div>
+                <span class="arrow"><i class="bi bi-arrow-right"></i></span>
+                <div class="step @(Model.Status == JournalStatus.Posted ? "done" : "")"><span class="n">@(Model.Status == JournalStatus.Posted ? "✓" : "4")</span> Posted</div>
+            </div>
+            <div class="text-muted-erp" style="font-size:12.5px;margin-top:14px;">
+                Created by <strong>@(Model.CreatedBy ?? "—")</strong> on @Model.CreatedAtUtc.ToString("dd MMM yyyy")
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-16 animate-in d4">
+    @await Html.PartialAsync("Components/_EduPanel", new EduPanelModel
+    {
+        Title = "The double-entry principle",
+        WhatThisMeans = "Every transaction affects at least two accounts. For each amount debited, an equal amount is credited elsewhere — money never appears or disappears, it only moves.",
+        WhyItMatters = "This self-balancing design is what makes accounting reliable. An unbalanced entry is rejected before it can corrupt the ledger.",
+        FinancialImpact = "This entry moves " + Money(Model.TotalDebit) + " across " + Model.Lines.Count + " accounts while keeping the accounting equation intact.",
+        LearnMore = "Think of debits and credits as two sides of the same coin, not as 'plus' and 'minus'. Whether a debit increases or decreases an account depends on the account's type — that's the rule that takes newcomers the longest to internalize."
+    })
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const accounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Lines.Select(l => l.Account.Code + " " + l.Account.Name)));
+            const debits = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Lines.Select(l => l.Debit)));
+            const credits = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Lines.Select(l => l.Credit)));
+
+            let chart;
+            function render() {
+                const p = FinVerse.palette();
+                if (chart) chart.destroy();
+                chart = new ApexCharts(document.querySelector("#impactChart"), {
+                    chart: { type: "bar", height: 260, stacked: false, toolbar: { show: false }, fontFamily: "Inter, sans-serif", foreColor: p.muted },
+                    series: [{ name: "Debit", data: debits }, { name: "Credit", data: credits }],
+                    colors: [p.accent, p.accent2],
+                    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "60%" } },
+                    dataLabels: { enabled: false },
+                    grid: { borderColor: p.grid, strokeDashArray: 4 },
+                    xaxis: { categories: accounts, labels: { formatter: v => "$" + (v / 1000).toFixed(0) + "k" } },
+                    legend: { position: "top", horizontalAlign: "right", labels: { colors: p.muted } },
+                    tooltip: { theme: document.documentElement.getAttribute("data-theme"), y: { formatter: v => FinVerse.money(v) } }
+                });
+                chart.render();
+            }
+            render();
+            FinVerse.onThemeChange(render);
+        });
+    </script>
+}

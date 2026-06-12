@@ -1,0 +1,87 @@
+@using accounting_software.Models.Domain
+@using accounting_software.Models.ViewModels
+@model List<JournalEntry>
+@{
+    ViewData["Title"] = "Journal Entries";
+    string Money(decimal v) => v.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    string StatusClass(JournalStatus s) => s switch
+    {
+        JournalStatus.Posted => "posted",
+        JournalStatus.PendingReview => "pending",
+        JournalStatus.Reversed => "reversed",
+        _ => "draft"
+    };
+    var totalValue = Model.Sum(j => j.TotalDebit);
+    var posted = Model.Count(j => j.Status == JournalStatus.Posted);
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp"><a asp-controller="Dashboard" asp-action="Index">Home</a> / Financial Management / Journal Entries</div>
+        <h1>Journal Entries</h1>
+        <p>Every financial transaction is recorded as a journal entry with equal debits and credits. This is the raw input that flows into the general ledger.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <button class="btn-erp"><i class="bi bi-arrow-repeat"></i> Recurring</button>
+        <button class="btn-erp primary"><i class="bi bi-plus-lg"></i> New Journal Entry</button>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Total Entries", Value = Model.Count.ToString(), Icon = "bi-journal-text", Accent = "accent", FootNote = "this period", AnimationDelay = 1 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Posted", Value = posted.ToString(), Icon = "bi-check-circle", Accent = "success", FootNote = "in the ledger", AnimationDelay = 2 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Total Value", Value = Money(totalValue), Icon = "bi-cash-stack", Accent = "indigo", FootNote = "debits = credits", AnimationDelay = 3 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Pending Review", Value = Model.Count(j => j.Status == JournalStatus.PendingReview).ToString(), Icon = "bi-hourglass-split", Accent = "warning", FootNote = "awaiting approval", AnimationDelay = 4 })
+</div>
+
+<div class="glass card-erp mt-16 animate-in d2">
+    <div class="card-erp__head">
+        <h3><i class="bi bi-pencil-square"></i> All Journal Entries</h3>
+        <span class="card-erp__sub">@Model.Count entries</span>
+    </div>
+    <div class="table-responsive">
+        <table class="erp-table" id="jeTable" style="width:100%;">
+            <thead>
+                <tr><th>Reference</th><th>Date</th><th>Memo</th><th>Lines</th><th class="num">Amount</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var j in Model)
+                {
+                    <tr>
+                        <td class="mono">@j.Reference</td>
+                        <td>@j.Date.ToString("dd MMM yyyy")</td>
+                        <td>@j.Memo</td>
+                        <td>@j.Lines.Count</td>
+                        <td class="num"><strong>@Money(j.TotalDebit)</strong></td>
+                        <td><span class="status-chip @StatusClass(j.Status)">@j.Status</span></td>
+                        <td class="num"><a asp-controller="Journal" asp-action="Details" asp-route-id="@j.Id" class="btn-erp" style="padding:5px 10px;font-size:12px;">View →</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="mt-16 animate-in d3">
+    @await Html.PartialAsync("Components/_EduPanel", new EduPanelModel
+    {
+        Title = "What is a journal entry?",
+        WhatThisMeans = "A journal entry is the first place a transaction is recorded. It always has at least one debit and one credit, and the totals must match — this is the essence of double-entry bookkeeping.",
+        WhyItMatters = "Journals create a complete, chronological, tamper-evident record of everything that happened financially. Auditors trace from financial statements all the way back to individual journal entries.",
+        FinancialImpact = "These " + Model.Count + " entries represent " + Money(totalValue) + " of recorded activity, all balanced to the penny before posting to the ledger.",
+        LearnMore = "Beyond manual entries, real systems generate journals automatically — issuing an invoice, receiving a payment, or running depreciation each create their own balanced entry behind the scenes. Recurring journals (like monthly rent) can be scheduled so they post on their own."
+    })
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('#jeTable').DataTable({
+                pageLength: 15,
+                order: [[1, 'desc']],
+                columnDefs: [{ orderable: false, targets: 6 }],
+                language: { search: "", searchPlaceholder: "Search entries…" }
+            });
+        });
+    </script>
+}

@@ -1,0 +1,70 @@
+@{
+    // Active-state helper: highlights the link for the current controller.
+    var controller = (ViewContext.RouteData.Values["controller"] ?? "").ToString();
+    string Active(string c) => string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar__brand">
+        <div class="sidebar__logo">F</div>
+        <div class="sidebar__brand-text">
+            <strong>FinVerse</strong>
+            <span>Finance ERP</span>
+        </div>
+    </div>
+
+    <nav class="sidebar__nav">
+        <a class="nav-link-erp @Active("Dashboard")" asp-controller="Dashboard" asp-action="Index">
+            <i class="bi bi-grid-1x2-fill"></i><span>Executive Dashboard</span>
+        </a>
+
+        <div class="sidebar__section"><span>Financial Management</span></div>
+        <a class="nav-link-erp @Active("Ledger")" asp-controller="Ledger" asp-action="Index">
+            <i class="bi bi-journal-text"></i><span>General Ledger</span>
+        </a>
+        <a class="nav-link-erp @Active("Journal")" asp-controller="Journal" asp-action="Index">
+            <i class="bi bi-pencil-square"></i><span>Journal Entries</span>
+        </a>
+        <a class="nav-link-erp @Active("TrialBalance")" asp-controller="Ledger" asp-action="TrialBalance">
+            <i class="bi bi-list-columns-reverse"></i><span>Trial Balance</span>
+        </a>
+
+        <div class="sidebar__section"><span>Financial Statements</span></div>
+        <a class="nav-link-erp" asp-controller="Ledger" asp-action="BalanceSheet">
+            <i class="bi bi-scales"></i><span>Balance Sheet</span>
+        </a>
+        <a class="nav-link-erp" asp-controller="Ledger" asp-action="IncomeStatement">
+            <i class="bi bi-file-earmark-text"></i><span>Income Statement</span>
+        </a>
+
+        <div class="sidebar__section"><span>Receivables</span></div>
+        <a class="nav-link-erp @Active("Customers")" href="#"><i class="bi bi-people"></i><span>Customers</span></a>
+        <a class="nav-link-erp @Active("Sales")" asp-controller="Sales" asp-action="Index"><i class="bi bi-receipt"></i><span>Invoices</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-cash-coin"></i><span>Collections</span><span class="nav-badge">8</span></a>
+
+        <div class="sidebar__section"><span>Payables</span></div>
+        <a class="nav-link-erp" href="#"><i class="bi bi-truck"></i><span>Vendors</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-file-earmark-text"></i><span>Bills</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-credit-card"></i><span>Payments</span></a>
+
+        <div class="sidebar__section"><span>Operations</span></div>
+        <a class="nav-link-erp" href="#"><i class="bi bi-bank"></i><span>Banking</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-hdd-stack"></i><span>Fixed Assets</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-box-seam"></i><span>Inventory</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-cart3"></i><span>Purchasing</span></a>
+        <a class="nav-link-erp @Active("Sales")" asp-controller="Sales" asp-action="Index"><i class="bi bi-graph-up-arrow"></i><span>Sales Invoices</span><span class="nav-badge">NEW</span></a>
+
+        <div class="sidebar__section"><span>Planning & Reporting</span></div>
+        <a class="nav-link-erp" href="#"><i class="bi bi-pie-chart"></i><span>Budgeting</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-file-earmark-bar-graph"></i><span>Reporting</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-percent"></i><span>Tax</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-wallet2"></i><span>Payroll</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-diagram-3"></i><span>Cost Accounting</span></a>
+
+        <div class="sidebar__section"><span>Governance</span></div>
+        <a class="nav-link-erp" href="#"><i class="bi bi-shield-check"></i><span>Audit Trail</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-check2-square"></i><span>Approvals</span><span class="nav-badge">3</span></a>
+        <a class="nav-link-erp" href="#"><i class="bi bi-gear"></i><span>Administration</span></a>
+    </nav>
+</aside>
+<div class="sidebar__backdrop" id="sidebarBackdrop"></div>

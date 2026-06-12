@@ -1,0 +1,49 @@
+<header class="topbar">
+    <button class="topbar__toggle" id="sidebarToggle" title="Toggle sidebar" aria-label="Toggle sidebar">
+        <i class="bi bi-list"></i>
+    </button>
+
+    <div class="topbar__search">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Search accounts, invoices, vendors, reports… (Ctrl + /)" id="globalSearch" />
+    </div>
+
+    <div class="topbar__actions">
+        <button class="icon-btn" id="themeToggle" title="Toggle dark / light theme" aria-label="Toggle theme">
+            <i class="bi bi-moon-stars"></i>
+        </button>
+
+        <button class="icon-btn" title="Real-time connection">
+            <i class="bi bi-broadcast"></i>
+            <span class="dot live" id="liveDot"></span>
+        </button>
+
+        <div class="notif-wrap">
+            <button class="icon-btn" id="notifBtn" title="Notifications" aria-label="Notifications">
+                <i class="bi bi-bell"></i>
+                <span class="dot" id="notifDot"></span>
+            </button>
+            <div class="glass notif-dropdown" id="notifDropdown">
+                <div class="notif-dropdown__head">
+                    <strong>Notifications</strong>
+                    <a href="#" id="notifClear" style="font-size:12px;">Mark all read</a>
+                </div>
+                <ul class="feed" id="notifList">
+                    <li>
+                        <span class="fi success"><i class="bi bi-check-lg"></i></span>
+                        <div class="body"><p>Welcome to FinVerse. Live updates are streaming.</p><time>just now</time></div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <button class="topbar__user">
+            <span class="avatar">JA</span>
+            <span class="meta">
+                <strong>Jawad Akhtar</strong>
+                <span>Chief Financial Officer</span>
+            </span>
+            <i class="bi bi-chevron-down" style="font-size:12px;color:var(--text-faint);"></i>
+        </button>
+    </div>
+</header>

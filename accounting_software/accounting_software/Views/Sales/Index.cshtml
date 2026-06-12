@@ -1,0 +1,86 @@
+@using accounting_software.Models.Domain
+@using accounting_software.Models.ViewModels
+@model List<SalesInvoice>
+@{
+    ViewData["Title"] = "Sales Invoices";
+    string Money(decimal v) => v.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    string StatusClass(InvoiceStatus s) => s switch
+    {
+        InvoiceStatus.Posted => "posted",
+        InvoiceStatus.Paid => "posted",
+        InvoiceStatus.Cancelled => "reversed",
+        _ => "draft"
+    };
+    var outstanding = Model.Where(i => i.Status == InvoiceStatus.Posted).Sum(i => i.Total);
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp"><a asp-controller="Dashboard" asp-action="Index">Home</a> / Receivables / Sales Invoices</div>
+        <h1>Sales Invoices</h1>
+        <p>Create an invoice and the system automatically generates the correct double-entry journal — no accounting knowledge required.</p>
+    </div>
+    <a asp-controller="Sales" asp-action="Create" class="btn-erp primary"><i class="bi bi-plus-lg"></i> New Invoice</a>
+</div>
+
+<div class="kpi-grid">
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Invoices", Value = Model.Count.ToString(), Icon = "bi-receipt", Accent = "accent", FootNote = "all time", AnimationDelay = 1 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Outstanding", Value = Money(outstanding), Icon = "bi-inbox-fill", Accent = "warning", FootNote = "awaiting collection", AnimationDelay = 2 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Auto-Posted", Value = Model.Count(i => i.JournalEntryId != null).ToString(), Icon = "bi-magic", Accent = "success", FootNote = "journals generated", AnimationDelay = 3 })
+    @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel { Label = "Customers", Value = Model.Select(i => i.CustomerId).Distinct().Count().ToString(), Icon = "bi-people", Accent = "indigo", FootNote = "invoiced", AnimationDelay = 4 })
+</div>
+
+<div class="glass card-erp mt-16 animate-in d2">
+    <div class="card-erp__head">
+        <h3><i class="bi bi-receipt"></i> All Invoices</h3>
+        <span class="card-erp__sub">@Model.Count invoices</span>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <div style="text-align:center;padding:40px;color:var(--text-faint);">
+            <i class="bi bi-receipt" style="font-size:36px;"></i>
+            <p style="margin-top:10px;">No invoices yet. <a asp-controller="Sales" asp-action="Create">Create your first invoice</a> to see the rules engine in action.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="erp-table" id="invTable" style="width:100%;">
+                <thead>
+                    <tr><th>Number</th><th>Customer</th><th>Date</th><th>Due</th><th class="num">Total</th><th>Journal</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var i in Model)
+                    {
+                        <tr>
+                            <td class="mono">@i.Number</td>
+                            <td>@i.Customer.Name</td>
+                            <td>@i.Date.ToString("dd MMM yyyy")</td>
+                            <td>@i.DueDate.ToString("dd MMM yyyy")</td>
+                            <td class="num"><strong>@Money(i.Total)</strong></td>
+                            <td>
+                                @if (i.JournalEntry != null)
+                                {
+                                    <a asp-controller="Journal" asp-action="Details" asp-route-id="@i.JournalEntryId" class="mono">@i.JournalEntry.Reference</a>
+                                }
+                                else { <span class="text-muted-erp">—</span> }
+                            </td>
+                            <td><span class="status-chip @StatusClass(i.Status)">@i.Status</span></td>
+                            <td class="num"><a asp-controller="Sales" asp-action="Details" asp-route-id="@i.Id" class="btn-erp" style="padding:5px 10px;font-size:12px;">View →</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            if ($('#invTable').length) {
+                $('#invTable').DataTable({ pageLength: 10, order: [[2, 'desc']], columnDefs: [{ orderable: false, targets: 7 }], language: { search: "", searchPlaceholder: "Search invoices…" } });
+            }
+        });
+    </script>
+}

@@ -1,0 +1,164 @@
+@using accounting_software.Models.Domain
+@using accounting_software.Models.ViewModels
+@model List<AccountBalanceRow>
+@{
+    ViewData["Title"] = "Chart of Accounts";
+    string Money(decimal v) => v.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    string PillClass(AccountType t) => t.ToString().ToLower();
+
+    decimal TypeTotal(AccountType t) => Model.Where(r => r.Type == t).Sum(r => r.Balance);
+    var types = new[] { AccountType.Asset, AccountType.Liability, AccountType.Equity, AccountType.Revenue, AccountType.Expense };
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp"><a asp-controller="Dashboard" asp-action="Index">Home</a> / Financial Management / Chart of Accounts</div>
+        <h1>General Ledger</h1>
+        <p>The Chart of Accounts is the master list of every account your business uses to record transactions. Each account rolls up into one of five elements that build your financial statements.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a asp-controller="Ledger" asp-action="TrialBalance" class="btn-erp"><i class="bi bi-list-columns-reverse"></i> Trial Balance</a>
+        <button class="btn-erp primary"><i class="bi bi-plus-lg"></i> New Account</button>
+    </div>
+</div>
+
+<!-- Element summary cards -->
+<div class="kpi-grid">
+    @{ var idx = 0; }
+    @foreach (var t in types)
+    {
+        idx++;
+        var accent = t switch
+        {
+            AccountType.Asset => "accent",
+            AccountType.Liability => "warning",
+            AccountType.Equity => "indigo",
+            AccountType.Revenue => "success",
+            _ => "danger"
+        };
+        var icon = t switch
+        {
+            AccountType.Asset => "bi-buildings",
+            AccountType.Liability => "bi-credit-card",
+            AccountType.Equity => "bi-pie-chart-fill",
+            AccountType.Revenue => "bi-graph-up-arrow",
+            _ => "bi-cash-stack"
+        };
+        @await Html.PartialAsync("Components/_KpiCard", new KpiCardModel
+        {
+            Label = t.ToString() + "s",
+            Value = Money(TypeTotal(t)),
+            Icon = icon,
+            Accent = accent,
+            FootNote = Model.Count(r => r.Type == t) + " accounts",
+            AnimationDelay = Math.Min(idx, 5)
+        })
+    }
+</div>
+
+<div class="grid-3 mt-16">
+    <!-- Accounts table -->
+    <div class="glass card-erp col-span-2 animate-in d2">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-journal-text"></i> Chart of Accounts</h3>
+            <span class="card-erp__sub">@Model.Count postable accounts</span>
+        </div>
+        <div class="table-responsive">
+            <table class="erp-table" id="coaTable" style="width:100%;">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Account</th>
+                        <th>Type</th>
+                        <th>Normal</th>
+                        <th class="num">Debit</th>
+                        <th class="num">Credit</th>
+                        <th class="num">Balance</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td class="mono">@r.Code</td>
+                            <td><strong>@r.Name</strong><div class="text-muted-erp" style="font-size:11.5px;">@r.Group</div></td>
+                            <td><span class="pill @PillClass(r.Type)">@r.Type</span></td>
+                            <td><span class="pill @(r.NormalBalance == NormalBalance.Debit ? "debit" : "credit")">@r.NormalBalance</span></td>
+                            <td class="num">@(r.Debit == 0 ? "—" : Money(r.Debit))</td>
+                            <td class="num">@(r.Credit == 0 ? "—" : Money(r.Credit))</td>
+                            <td class="num"><strong>@Money(r.Balance)</strong></td>
+                            <td class="num"><a asp-controller="Ledger" asp-action="Account" asp-route-id="@r.AccountId" class="btn-erp" style="padding:5px 10px;font-size:12px;">Ledger →</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Distribution chart -->
+    <div class="glass card-erp animate-in d3">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-pie-chart"></i> Account Distribution</h3>
+        </div>
+        <div id="coaDonut" style="height:280px;"></div>
+        <div class="edu" style="margin-top:16px;">
+            <div class="edu__head"><i class="bi bi-lightbulb"></i> Debit = Credit</div>
+            <p style="margin:0;">Across all accounts, total debits always equal total credits. If they don't, the ledger is out of balance and something was posted incorrectly.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Educational panel: the five elements -->
+<div class="mt-16 animate-in d4">
+    @await Html.PartialAsync("Components/_EduPanel", new EduPanelModel
+    {
+        Title = "The five account types",
+        WhatThisMeans = "Every account belongs to one of five elements. Assets are what you own; Liabilities are what you owe; Equity is the owners' residual interest; Revenue is income earned; Expenses are costs incurred.",
+        WhyItMatters = "These five buckets are the building blocks of your financial statements. Assets, Liabilities and Equity form the Balance Sheet; Revenue and Expenses form the Income Statement.",
+        FinancialImpact = "Total assets of " + Money(TypeTotal(AccountType.Asset)) + " are funded by " + Money(TypeTotal(AccountType.Liability)) + " of liabilities and the rest by equity — exactly as the accounting equation requires.",
+        LearnMore = "Each account has a 'normal balance' side. Assets and Expenses increase with debits (left side); Liabilities, Equity and Revenue increase with credits (right side). This is why a sale credits Revenue while the cash it brings in debits an asset — both sides of every transaction are recorded, keeping the books balanced."
+    })
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            // DataTable for the chart of accounts.
+            $('#coaTable').DataTable({
+                pageLength: 12,
+                order: [[0, 'asc']],
+                lengthMenu: [[10, 12, 25, -1], [10, 12, 25, "All"]],
+                columnDefs: [{ orderable: false, targets: 7 }],
+                language: { search: "", searchPlaceholder: "Search accounts…" }
+            });
+
+            // Donut: balance by account type.
+            const pal = FinVerse.palette();
+            const data = {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(types.Select(t => t.ToString() + "s"))),
+                values: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(types.Select(t => Math.Abs(TypeTotal(t)))))
+            };
+
+            let donut;
+            function renderDonut() {
+                const p = FinVerse.palette();
+                if (donut) donut.destroy();
+                donut = new ApexCharts(document.querySelector("#coaDonut"), {
+                    chart: { type: "donut", height: 280, fontFamily: "Inter, sans-serif" },
+                    series: data.values,
+                    labels: data.labels,
+                    colors: [p.accent, p.warning, p.accent2, p.success, p.danger],
+                    stroke: { width: 0 },
+                    legend: { position: "bottom", labels: { colors: p.muted } },
+                    dataLabels: { enabled: true, formatter: (v) => v.toFixed(0) + "%" },
+                    plotOptions: { pie: { donut: { size: "68%", labels: { show: true, total: { show: true, label: "Total", color: p.muted, formatter: () => FinVerse.money(data.values.reduce((a,b)=>a+b,0)) } } } } },
+                    tooltip: { theme: document.documentElement.getAttribute("data-theme"), y: { formatter: v => FinVerse.money(v) } }
+                });
+                donut.render();
+            }
+            renderDonut();
+            FinVerse.onThemeChange(renderDonut);
+        });
+    </script>
+}

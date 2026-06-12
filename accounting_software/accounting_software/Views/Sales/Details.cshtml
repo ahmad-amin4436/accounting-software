@@ -1,0 +1,100 @@
+@using accounting_software.Models.Domain
+@using accounting_software.Models.ViewModels
+@model SalesInvoice
+@{
+    ViewData["Title"] = Model.Number;
+    string Money(decimal v) => v.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    var je = Model.JournalEntry;
+}
+
+@if (TempData["Posted"] is string posted)
+{
+    <div class="glass card-erp animate-in d1" style="border-left:3px solid var(--success);margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+            <i class="bi bi-check-circle-fill text-success-erp" style="font-size:22px;"></i>
+            <span style="color:var(--heading);font-size:14px;">@posted</span>
+        </div>
+    </div>
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp">
+            <a asp-controller="Dashboard" asp-action="Index">Home</a> /
+            <a asp-controller="Sales" asp-action="Index">Sales Invoices</a> / @Model.Number
+        </div>
+        <h1>Invoice @Model.Number</h1>
+        <p>@Model.Customer.Name · @Model.Date.ToString("dd MMM yyyy") · due @Model.DueDate.ToString("dd MMM yyyy")</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;">
+        <span class="status-chip @(Model.Status == InvoiceStatus.Posted ? "posted" : "draft")" style="align-self:center;">@Model.Status</span>
+        <a asp-controller="Sales" asp-action="Index" class="btn-erp"><i class="bi bi-arrow-left"></i> Back</a>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Invoice summary -->
+    <div class="glass card-erp animate-in d1">
+        <div class="card-erp__head"><h3><i class="bi bi-receipt"></i> Invoice</h3></div>
+        <table class="erp-table" style="width:100%;">
+            <tbody>
+                <tr><td>Customer</td><td class="num">@Model.Customer.Name</td></tr>
+                <tr><td>Description</td><td class="num">@(Model.Description ?? "—")</td></tr>
+                <tr><td>Subtotal (net)</td><td class="num">@Money(Model.SubTotal)</td></tr>
+                <tr><td>Sales Tax (@Model.TaxRate.ToString("P0"))</td><td class="num">@Money(Model.TaxAmount)</td></tr>
+                <tr style="border-top:2px solid var(--border-strong);font-weight:700;">
+                    <td>Total Due</td><td class="num">@Money(Model.Total)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- The auto-generated journal -->
+    <div class="glass card-erp animate-in d2" style="border:1px solid var(--success);box-shadow:0 0 0 1px rgba(16,185,129,0.2);">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-magic"></i> Auto-Generated Journal</h3>
+            @if (je != null)
+            {
+                <a asp-controller="Journal" asp-action="Details" asp-route-id="@je.Id" class="card-erp__sub">@je.Reference →</a>
+            }
+        </div>
+        @if (je != null)
+        {
+            <p class="text-muted-erp" style="font-size:13px;margin-top:-4px;">
+                The rules engine created this balanced entry automatically when the invoice was posted.
+            </p>
+            <table class="erp-table" style="width:100%;">
+                <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+                <tbody>
+                    @foreach (var l in je.Lines.OrderByDescending(x => x.Debit))
+                    {
+                        <tr>
+                            <td><span class="mono" style="color:var(--text-faint);">@l.Account.Code</span> @l.Account.Name</td>
+                            <td class="num">@(l.Debit == 0 ? "" : Money(l.Debit))</td>
+                            <td class="num">@(l.Credit == 0 ? "" : Money(l.Credit))</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr style="border-top:2px solid var(--border-strong);font-weight:700;">
+                        <td>Total</td>
+                        <td class="num">@Money(je.TotalDebit)</td>
+                        <td class="num">@Money(je.TotalCredit)</td>
+                    </tr>
+                </tfoot>
+            </table>
+            <div class="glass" style="margin-top:12px;padding:11px 14px;display:flex;align-items:center;gap:10px;border-left:3px solid var(--success);">
+                <i class="bi bi-check-circle-fill text-success-erp" style="font-size:18px;"></i>
+                <span style="font-size:13px;color:var(--heading);">Balanced &amp; posted to the General Ledger. It now flows into the Trial Balance, Income Statement and Balance Sheet.</span>
+            </div>
+        }
+        else
+        {
+            <p class="text-muted-erp">No journal generated yet.</p>
+        }
+    </div>
+</div>
+
+<div class="mt-16 animate-in d3">
+    @await Html.PartialAsync("Components/_KnowledgeCard", accounting_software.Models.ViewModels.KnowledgeCatalog.SalesInvoice())
+</div>

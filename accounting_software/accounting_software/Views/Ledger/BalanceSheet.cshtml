@@ -1,0 +1,134 @@
+@using accounting_software.Models.ViewModels
+@model BalanceSheetViewModel
+@{
+    ViewData["Title"] = "Balance Sheet";
+    string Money(decimal v) => v.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumb-erp">
+            <a asp-controller="Dashboard" asp-action="Index">Home</a> /
+            <a asp-controller="Ledger" asp-action="Index">General Ledger</a> / Balance Sheet
+        </div>
+        <h1>Balance Sheet</h1>
+        <p>A snapshot of what the business owns (assets) and owes (liabilities), plus the owners' residual stake (equity), as at a single moment in time.</p>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <a asp-controller="Ledger" asp-action="IncomeStatement" class="btn-erp"><i class="bi bi-file-earmark-text"></i> Income Statement</a>
+        <button class="btn-erp"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        <button class="btn-erp"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+    </div>
+</div>
+
+<!-- Balance proof banner -->
+<div class="glass card-erp animate-in d1" style="border-left:3px solid @(Model.IsBalanced ? "var(--success)" : "var(--danger)");">
+    <div class="flex-between">
+        <div style="display:flex;align-items:center;gap:14px;">
+            <span class="kpi__icon @(Model.IsBalanced ? "success" : "danger")" style="width:46px;height:46px;">
+                <i class="bi @(Model.IsBalanced ? "bi-check-circle-fill" : "bi-exclamation-octagon-fill")"></i>
+            </span>
+            <div>
+                <strong style="font-size:16px;color:var(--heading);">The accounting equation @(Model.IsBalanced ? "balances" : "does NOT balance")</strong>
+                <div class="text-muted-erp" style="font-size:13px;">
+                    Assets @Money(Model.TotalAssets) &nbsp;=&nbsp; Liabilities @Money(Model.TotalLiabilities) &nbsp;+&nbsp; Equity @Money(Model.TotalEquity)
+                </div>
+            </div>
+        </div>
+        <span class="status-chip @(Model.IsBalanced ? "posted" : "reversed")">@(Model.IsBalanced ? "balanced" : "review")</span>
+    </div>
+</div>
+
+<div class="grid-2 mt-16">
+    <!-- ASSETS -->
+    <div class="glass card-erp animate-in d2">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-buildings"></i> Assets</h3>
+            <span class="card-erp__sub">as at @Model.AsAt.ToString("dd MMM yyyy")</span>
+        </div>
+        <table class="erp-table" style="width:100%;">
+            <tbody>
+                @await Html.PartialAsync("Components/_StatementSection", Model.CurrentAssets)
+                @await Html.PartialAsync("Components/_StatementSection", Model.NonCurrentAssets)
+                <tr class="stmt-total">
+                    <td>TOTAL ASSETS</td>
+                    <td class="num">@Money(Model.TotalAssets)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- LIABILITIES + EQUITY -->
+    <div class="glass card-erp animate-in d3">
+        <div class="card-erp__head">
+            <h3><i class="bi bi-scales"></i> Liabilities &amp; Equity</h3>
+            <span class="card-erp__sub">how assets are funded</span>
+        </div>
+        <table class="erp-table" style="width:100%;">
+            <tbody>
+                @await Html.PartialAsync("Components/_StatementSection", Model.CurrentLiabilities)
+                @await Html.PartialAsync("Components/_StatementSection", Model.NonCurrentLiabilities)
+                <tr class="stmt-subtotal">
+                    <td>Total Liabilities</td>
+                    <td class="num">@Money(Model.TotalLiabilities)</td>
+                </tr>
+                @await Html.PartialAsync("Components/_StatementSection", Model.Equity)
+                <tr class="stmt-total">
+                    <td>TOTAL LIABILITIES &amp; EQUITY</td>
+                    <td class="num">@Money(Model.LiabilitiesAndEquity)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Composition chart -->
+<div class="glass card-erp mt-16 animate-in d4">
+    <div class="card-erp__head">
+        <h3><i class="bi bi-bar-chart-steps"></i> How the balance sheet balances</h3>
+        <span class="card-erp__sub">Assets vs Liabilities + Equity</span>
+    </div>
+    <div id="bsChart" style="height:260px;"></div>
+</div>
+
+<div class="mt-16 animate-in d5">
+    @await Html.PartialAsync("Components/_EduPanel", new EduPanelModel
+    {
+        Title = "Understanding the Balance Sheet",
+        WhatThisMeans = "The balance sheet has two sides that always equal each other. The left shows your resources (assets); the right shows who has a claim on them — creditors (liabilities) and owners (equity).",
+        WhyItMatters = "It reveals financial position and solvency: whether you own more than you owe, how much debt funds the business, and how much liquidity you hold. Lenders and investors read it first.",
+        FinancialImpact = "Of " + Money(Model.TotalAssets) + " in assets, " + Money(Model.TotalLiabilities) + " is financed by liabilities and " + Money(Model.TotalEquity) + " by equity — including " + Money(Model.NetProfitForPeriod) + " of current-year earnings.",
+        LearnMore = "Why does it always balance? Because of double-entry bookkeeping: every transaction affects both sides equally. Profit earned on the income statement flows into equity as retained earnings, which is exactly why current-year earnings appear under equity here — linking the two financial statements together."
+    })
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            let chart;
+            function render() {
+                const p = FinVerse.palette();
+                if (chart) chart.destroy();
+                chart = new ApexCharts(document.querySelector("#bsChart"), {
+                    chart: { type: "bar", height: 260, stacked: true, toolbar: { show: false }, fontFamily: "Inter, sans-serif", foreColor: p.muted },
+                    series: [
+                        { name: "Current Assets", data: [@Model.CurrentAssets.Total, 0] },
+                        { name: "Non-Current Assets", data: [@Model.NonCurrentAssets.Total, 0] },
+                        { name: "Liabilities", data: [0, @Model.TotalLiabilities] },
+                        { name: "Equity", data: [0, @Model.TotalEquity] }
+                    ],
+                    colors: [p.accent, "#22d3ee", p.warning, p.accent2],
+                    plotOptions: { bar: { horizontal: true, barHeight: "55%", borderRadius: 6 } },
+                    dataLabels: { enabled: true, formatter: v => v === 0 ? "" : "$" + (v / 1000).toFixed(0) + "k" },
+                    grid: { borderColor: p.grid, strokeDashArray: 4 },
+                    xaxis: { categories: ["Assets", "Liabilities + Equity"], labels: { formatter: v => "$" + (v / 1000).toFixed(0) + "k" } },
+                    legend: { position: "top", horizontalAlign: "right", labels: { colors: p.muted } },
+                    tooltip: { theme: document.documentElement.getAttribute("data-theme"), y: { formatter: v => FinVerse.money(v) } }
+                });
+                chart.render();
+            }
+            render();
+            FinVerse.onThemeChange(render);
+        });
+    </script>
+}

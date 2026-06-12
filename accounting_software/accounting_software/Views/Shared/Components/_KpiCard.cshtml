@@ -1,0 +1,23 @@
+@model accounting_software.Models.ViewModels.KpiCardModel
+@{
+    var change = Model.ChangePercent;
+    var trendCls = change is null ? "flat" : (change >= 0 ? "up" : "down");
+    var trendIcon = change is null ? "dash" : (change >= 0 ? "arrow-up-right" : "arrow-down-right");
+}
+<div class="glass kpi animate-in d@(Model.AnimationDelay)">
+    <div class="kpi__top">
+        <span class="kpi__label">@Model.Label</span>
+        <span class="kpi__icon @Model.Accent"><i class="bi @Model.Icon"></i></span>
+    </div>
+    <div class="kpi__value">@Model.Value</div>
+    <div class="kpi__foot">
+        @if (change is not null)
+        {
+            <span class="trend @trendCls"><i class="bi bi-@trendIcon"></i> @Math.Abs(change.Value).ToString("0.0")%</span>
+        }
+        @if (!string.IsNullOrEmpty(Model.FootNote))
+        {
+            <span class="muted">@Model.FootNote</span>
+        }
+    </div>
+</div>
